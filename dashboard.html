@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ризики відмов обладнання СЕС</title>
+<style>
+:root{
+  --bg:#eef3f6; --panel:#ffffff; --ink:#14262e; --muted:#5d7380; --line:#d5e0e6;
+  --brand:#1f5d7a; --low:#2e9e6b; --mid:#e09b00; --high:#cf2f48;
+  --low-bg:#e3f4ec; --mid-bg:#fdf1d3; --high-bg:#fbe3e7;
+  --r:10px;
+}
+*{box-sizing:border-box}
+html{scroll-padding-top:12px}
+body{margin:0;background:var(--bg);color:var(--ink);
+  font:16px/1.5 "Segoe UI","Helvetica Neue",Roboto,Arial,sans-serif}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--brand);outline-offset:2px}
+.wrap{max-width:1120px;margin:0 auto;padding:20px 16px 48px}
+header{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:baseline;justify-content:space-between;margin-bottom:18px}
+h1{margin:0;font-size:1.55rem;letter-spacing:-.01em}
+.sub{color:var(--muted);font-size:.95rem}
+.badge{background:var(--mid-bg);color:#7a5200;border-radius:999px;padding:2px 10px;font-size:.85rem}
+.badge.live{background:var(--low-bg);color:#14633f}
+
+/* схема станції */
+.scheme{display:flex;flex-wrap:wrap;align-items:stretch;gap:8px;margin-bottom:20px}
+.node{flex:1 1 150px;text-align:left;background:var(--panel);border:2px solid var(--line);border-radius:var(--r);
+  padding:12px 14px;cursor:pointer;position:relative;transition:border-color .15s, box-shadow .15s}
+.node:hover{border-color:var(--brand)}
+.node[aria-pressed=true]{border-color:var(--brand);box-shadow:0 0 0 3px rgba(31,93,122,.18)}
+.node .nm{font-weight:600}
+.node .st{font-size:.88rem;color:var(--muted)}
+.node.low{border-left:8px solid var(--low)}
+.node.mid{border-left:8px solid var(--mid);background:var(--mid-bg)}
+.node.high{border-left:8px solid var(--high);background:var(--high-bg)}
+.node.static{cursor:default;border-left:8px solid var(--line)}
+.arrow{align-self:center;color:var(--muted);font-size:1.2rem}
+
+.bar{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;margin-bottom:12px}
+.counts{display:flex;gap:8px;flex-wrap:wrap}
+.chip{border-radius:999px;padding:3px 12px;font-weight:600;font-size:.92rem}
+.chip.high{background:var(--high-bg);color:#8d1328}
+.chip.mid{background:var(--mid-bg);color:#7a5200}
+.chip.low{background:var(--low-bg);color:#14633f}
+.grow{flex:1}
+input[type=search],select{border:1px solid var(--line);background:var(--panel);border-radius:8px;padding:7px 10px}
+label.thr{display:flex;align-items:center;gap:8px;font-size:.92rem;color:var(--muted)}
+input[type=range]{accent-color:var(--brand)}
+
+.main{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:16px;align-items:start}
+@media(max-width:820px){.main{grid-template-columns:1fr}}
+.list{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
+.row{display:grid;grid-template-columns:78px 1fr 64px;gap:4px 12px;align-items:center;width:100%;text-align:left;
+  background:none;border:0;border-bottom:1px solid var(--line);padding:10px 14px;cursor:pointer}
+.row:last-child{border-bottom:0}
+.row:hover{background:#f5f9fb}
+.row[aria-current=true]{background:#e8f1f6}
+.dev{font-weight:600}
+.why{grid-column:2/4;font-size:.9rem;color:var(--muted)}
+.lvl{border-radius:6px;padding:2px 8px;font-size:.85rem;font-weight:600;text-align:center}
+.lvl.high{background:var(--high-bg);color:#8d1328}.lvl.mid{background:var(--mid-bg);color:#7a5200}.lvl.low{background:var(--low-bg);color:#14633f}
+.pct{font-variant-numeric:tabular-nums;font-weight:700;text-align:right}
+.meter{height:6px;background:var(--line);border-radius:3px;overflow:hidden;margin-top:4px}
+.meter i{display:block;height:100%}
+.empty{padding:28px 16px;color:var(--muted);text-align:center}
+
+.detail{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:18px;position:sticky;top:12px}
+.detail h2{margin:0 0 2px;font-size:1.2rem}
+.big{font-size:3.2rem;font-weight:700;line-height:1.1;font-variant-numeric:tabular-nums}
+.big.high{color:var(--high)}.big.mid{color:var(--mid)}.big.low{color:var(--low)}
+.detail p{margin:6px 0}
+.hint{color:var(--muted);font-size:.9rem}
+svg{width:100%;height:auto;display:block;margin-top:10px}
+
+details{margin-top:22px;background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:12px 16px}
+summary{cursor:pointer;font-weight:600}
+.src{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:12px}
+.btn{background:var(--brand);color:#fff;border:0;border-radius:8px;padding:8px 14px;cursor:pointer}
+.btn.alt{background:#fff;color:var(--brand);border:1px solid var(--brand)}
+input[type=text]{border:1px solid var(--line);border-radius:8px;padding:7px 10px;min-width:260px}
+#msg{margin-top:8px;font-size:.92rem;color:var(--muted)}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>Ризики відмов обладнання СЕС</h1>
+      <div class="sub">Прогноз на найближчі 7 днів · оновлено <span id="date"></span></div>
+    </div>
+    <span id="mode" class="badge">Демо-дані</span>
+  </header>
+
+  <div class="scheme" id="scheme" aria-label="Схема станції"></div>
+
+  <div class="bar">
+    <div class="counts" id="counts"></div>
+    <div class="grow"></div>
+    <label class="thr">Поріг тривоги <input type="range" id="thr" min="5" max="90" step="5" value="35"> <b id="thrv">35%</b></label>
+    <select id="type" aria-label="Тип обладнання"><option value="">Усі типи</option></select>
+    <input type="search" id="q" placeholder="Пошук пристрою" aria-label="Пошук пристрою">
+  </div>
+
+  <div class="main">
+    <div class="list" id="list"></div>
+    <aside class="detail" id="detail"></aside>
+  </div>
+
+  <details>
+    <summary>Джерело даних</summary>
+    <div class="src">
+      <label class="btn alt">Відкрити CSV з моделі<input type="file" id="file" accept=".csv" hidden></label>
+      <input type="text" id="api" value="http://localhost:8000/risks" aria-label="Адреса API">
+      <button class="btn" id="load">Завантажити з API</button>
+      <button class="btn alt" id="demo">Повернути демо</button>
+    </div>
+    <div id="msg">Формат CSV: дата, пристрій, тип, ймовірність_%, причина (файл <code>risks_latest.csv</code> з <code>train.py</code>). API має повертати JSON-масив з такими самими полями.</div>
+  </details>
+</div>
+
+<script>
+(function(){
+  var THR_HIGH = 70;
+  var ZONES = [
+    {key:"panel", name:"Панелі й стрінги", re:/панел|стрінг/i},
+    {key:"box",   name:"Комірки з'єднань", re:/комір/i},
+    {key:"inv",   name:"Інвертори",        re:/інверт/i},
+    {key:"tr",    name:"Трансформатори",   re:/трансф/i}
+  ];
+  var S = {rows:[], sel:null, zone:"", type:"", q:"", thr:35, live:false};
+  var $ = function(id){return document.getElementById(id)};
+  var el = function(tag, cls, text){var e=document.createElement(tag); if(cls)e.className=cls; if(text!=null)e.textContent=text; return e;};
+
+  /* ---------- демо-дані ---------- */
+  function hist(seed, end){
+    var out=[], v=Math.max(3, end-35-seed%7);
+    for(var i=0;i<14;i++){
+      var t=i/13;
+      var noise=((seed*31+i*17)%9)-4;
+      out.push(Math.max(1,Math.min(99,Math.round(end<30 ? end+noise*0.6 : 8+(end-8)*Math.pow(t,1.8)+noise))));
+    }
+    out[13]=end; return out;
+  }
+  function demoRows(){
+    var d=[
+      ["INV-03","інвертор",91,"перегрів інвертора"],
+      ["INV-07","інвертор",74,"падіння ККД інвертора"],
+      ["INV-01","інвертор",38,"інвертор гріється сильніше за сусідніх"],
+      ["INV-02","інвертор",12,"комплексне відхилення показників"],
+      ["INV-04","інвертор",9,"комплексне відхилення показників"],
+      ["INV-05","інвертор",6,"комплексне відхилення показників"],
+      ["STR-05-3","стрінг",83,"один зі стрінгів дає помітно менше струму"],
+      ["STR-02-1","стрінг",52,"стрінг відстає від типового рівня"],
+      ["STR-04-6","стрінг",14,"комплексне відхилення показників"],
+      ["STR-06-2","стрінг",7,"комплексне відхилення показників"],
+      ["CB-02","комірка",61,"перекіс струмів між входами"],
+      ["CB-01","комірка",11,"комплексне відхилення показників"],
+      ["TR-01","трансформатор",44,"масло та обмотки гріються понад норму"],
+      ["TR-02","трансформатор",8,"комплексне відхилення показників"]
+    ];
+    var today=new Date().toISOString().slice(0,10);
+    return d.map(function(r,i){return {date:today,device:r[0],type:r[1],pct:r[2],reason:r[3],history:hist(i+3,r[2])};});
+  }
+
+  /* ---------- завантаження даних ---------- */
+  function normalize(list){
+    return list.map(function(r){
+      var pct = r.pct!=null ? r.pct : (r["ймовірність_%"]!=null ? r["ймовірність_%"] : (r.probability_pct!=null ? r.probability_pct : r.probability));
+      pct = parseFloat(String(pct).replace(",","."));
+      if(pct>0 && pct<=1 && r.probability!=null && r.probability_pct==null) pct*=100;
+      return {
+        date:(r.date||r["дата"]||""), device:String(r.device||r["пристрій"]||"?"),
+        type:String(r.type||r["тип"]||""), pct:isNaN(pct)?0:Math.round(pct*10)/10,
+        reason:String(r.reason||r["причина"]||""), history:r.history||null
+      };
+    });
+  }
+  function parseCSV(text){
+    var rows=[], cur=[], f="", q=false;
+    text=text.replace(/^\uFEFF/,"");
+    for(var i=0;i<text.length;i++){
+      var c=text[i];
+      if(q){ if(c=='"'){ if(text[i+1]=='"'){f+='"';i++;} else q=false; } else f+=c; }
+      else if(c=='"') q=true;
+      else if(c==","){cur.push(f);f="";}
+      else if(c=="\n"||c=="\r"){ if(c=="\r"&&text[i+1]=="\n")i++; cur.push(f);f=""; if(cur.length>1||cur[0]!=="")rows.push(cur); cur=[]; }
+      else f+=c;
+    }
+    if(f!==""||cur.length){cur.push(f);rows.push(cur);}
+    var head=rows.shift().map(function(h){return h.trim();});
+    return rows.map(function(r){var o={};head.forEach(function(h,i){o[h]=r[i];});return o;});
+  }
+  function setRows(rows, live, note){
+    S.rows=rows.sort(function(a,b){return b.pct-a.pct;});
+    S.live=live; S.sel=S.rows.length?S.rows[0].device:null; S.zone=""; S.type="";
+    $("mode").textContent = live ? "Реальні дані" : "Демо-дані";
+    $("mode").className = "badge"+(live?" live":"");
+    var d=S.rows[0]&&S.rows[0].date; $("date").textContent = d ? d : new Date().toLocaleDateString("uk-UA");
+    fillTypes(); render();
+    if(note) $("msg").textContent=note;
+  }
+
+  /* ---------- допоміжне ---------- */
+  function level(p){return p>=THR_HIGH?"high":(p>=S.thr?"mid":"low");}
+  var LBL={high:"Високий",mid:"Середній",low:"Низький"}, COL={high:"var(--high)",mid:"var(--mid)",low:"var(--low)"};
+  function zoneOf(r){for(var i=0;i<ZONES.length;i++){if(ZONES[i].re.test(r.type))return ZONES[i].key;}return "";}
+  function fillTypes(){
+    var sel=$("type"); sel.innerHTML='<option value="">Усі типи</option>';
+    var seen={}; S.rows.forEach(function(r){ if(r.type&&!seen[r.type]){seen[r.type]=1;var o=el("option",null,r.type);o.value=r.type;sel.appendChild(o);} });
+  }
+  function visible(){
+    return S.rows.filter(function(r){
+      return (!S.zone||zoneOf(r)===S.zone)&&(!S.type||r.type===S.type)&&
+             (!S.q||(r.device+" "+r.reason).toLowerCase().indexOf(S.q)>-1);
+    });
+  }
+
+  /* ---------- відображення ---------- */
+  function renderScheme(){
+    var box=$("scheme"); box.innerHTML="";
+    ZONES.forEach(function(z,i){
+      var rs=S.rows.filter(function(r){return zoneOf(r)===z.key;});
+      var worst=rs.reduce(function(m,r){return Math.max(m,r.pct);},0);
+      var alarms=rs.filter(function(r){return r.pct>=S.thr;}).length;
+      var b=el("button","node "+(rs.length?level(worst):"static"));
+      b.type="button"; b.setAttribute("aria-pressed",S.zone===z.key);
+      b.appendChild(el("div","nm",z.name));
+      b.appendChild(el("div","st",rs.length?(alarms?alarms+" з "+rs.length+" під ризиком":"усе в нормі ("+rs.length+")"):"немає даних"));
+      b.onclick=function(){S.zone=(S.zone===z.key?"":z.key);render();};
+      if(i)box.appendChild(el("span","arrow","→"));
+      box.appendChild(b);
+    });
+    box.appendChild(el("span","arrow","→"));
+    var g=el("div","node static"); g.appendChild(el("div","nm","Мережа")); g.appendChild(el("div","st","споживачі")); box.appendChild(g);
+  }
+  function renderCounts(){
+    var c={high:0,mid:0,low:0}; S.rows.forEach(function(r){c[level(r.pct)]++;});
+    var box=$("counts"); box.innerHTML="";
+    ["high","mid","low"].forEach(function(k){box.appendChild(el("span","chip "+k,LBL[k]+": "+c[k]));});
+  }
+  function renderList(){
+    var box=$("list"); box.innerHTML="";
+    var rows=visible();
+    if(!rows.length){box.appendChild(el("div","empty","Нічого не знайдено. Змініть фільтр або пошук."));return;}
+    rows.forEach(function(r){
+      var lv=level(r.pct);
+      var b=el("button","row"); b.type="button";
+      if(r.device===S.sel) b.setAttribute("aria-current","true");
+      var left=el("div"); left.appendChild(el("span","lvl "+lv,LBL[lv]));
+      var mid=el("div"); mid.appendChild(el("div","dev",r.device+(r.type?" · "+r.type:"")));
+      var m=el("div","meter"), i=el("i"); i.style.width=Math.min(100,r.pct)+"%"; i.style.background=COL[lv]; m.appendChild(i); mid.appendChild(m);
+      b.appendChild(left); b.appendChild(mid); b.appendChild(el("div","pct",r.pct+"%"));
+      b.appendChild(el("div","why",r.reason||"—"));
+      b.onclick=function(){S.sel=r.device;render();};
+      box.appendChild(b);
+    });
+  }
+  function chart(h){
+    var W=360,H=150,P=26, n=h.length, ns="http://www.w3.org/2000/svg";
+    var x=function(i){return P+i*(W-P-8)/(n-1);}, y=function(v){return H-P-(v/100)*(H-P-10);};
+    var s='<svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Ризик за останні дні">';
+    [0,50,100].forEach(function(v){s+='<line x1="'+P+'" x2="'+(W-8)+'" y1="'+y(v)+'" y2="'+y(v)+'" stroke="#d5e0e6"/><text x="2" y="'+(y(v)+4)+'" font-size="10" fill="#5d7380">'+v+'</text>';});
+    s+='<line x1="'+P+'" x2="'+(W-8)+'" y1="'+y(S.thr)+'" y2="'+y(S.thr)+'" stroke="#cf2f48" stroke-dasharray="4 4"/>';
+    s+='<text x="'+(W-8)+'" y="'+(y(S.thr)-4)+'" font-size="10" text-anchor="end" fill="#cf2f48">поріг '+S.thr+'%</text>';
+    s+='<polyline fill="none" stroke="#1f5d7a" stroke-width="2.5" points="'+h.map(function(v,i){return x(i)+","+y(v);}).join(" ")+'"/>';
+    s+='<circle cx="'+x(n-1)+'" cy="'+y(h[n-1])+'" r="4.5" fill="#1f5d7a"/>';
+    s+='<text x="'+P+'" y="'+(H-6)+'" font-size="10" fill="#5d7380">'+n+' днів тому</text><text x="'+(W-8)+'" y="'+(H-6)+'" font-size="10" text-anchor="end" fill="#5d7380">сьогодні</text></svg>';
+    return s;
+  }
+  function renderDetail(){
+    var box=$("detail"); box.innerHTML="";
+    var r=S.rows.filter(function(x){return x.device===S.sel;})[0];
+    if(!r){box.appendChild(el("p","hint","Оберіть пристрій у списку."));return;}
+    var lv=level(r.pct);
+    box.appendChild(el("h2",null,r.device));
+    box.appendChild(el("div","hint",r.type||"тип не вказано"));
+    box.appendChild(el("div","big "+lv,r.pct+"%"));
+    box.appendChild(el("p",null,"Ризик відмови протягом 7 днів: "+LBL[lv].toLowerCase()+"."));
+    var why=el("p"); var b=el("b",null,"Причина: "); why.appendChild(b); why.appendChild(document.createTextNode(r.reason||"не вказана")); box.appendChild(why);
+    if(lv!=="low") box.appendChild(el("p","hint","Рекомендація: запланувати перевірку цього пристрою найближчим часом."));
+    if(r.history&&r.history.length>1){var w=el("div"); w.innerHTML=chart(r.history); box.appendChild(w);}
+    else box.appendChild(el("p","hint","Історії за дні в цьому файлі немає: графік з'явиться, коли сервіс зберігатиме прогноз щодня."));
+  }
+  function render(){
+    $("thrv").textContent=S.thr+"%";
+    renderScheme(); renderCounts(); renderList(); renderDetail();
+  }
+
+  /* ---------- події ---------- */
+  $("thr").oninput=function(){S.thr=+this.value;render();};
+  $("type").onchange=function(){S.type=this.value;renderList();};
+  $("q").oninput=function(){S.q=this.value.trim().toLowerCase();renderList();};
+  $("demo").onclick=function(){setRows(demoRows(),false,"Показано демо-дані.");};
+  $("file").onchange=function(){
+    var f=this.files[0]; if(!f)return;
+    var rd=new FileReader();
+    rd.onload=function(){
+      try{
+        var rows=normalize(parseCSV(String(rd.result)));
+        if(!rows.length)throw new Error("файл порожній");
+        setRows(rows,true,"Завантажено рядків: "+rows.length+" (файл "+f.name+").");
+      }catch(e){$("msg").textContent="Не вдалося прочитати CSV: "+e.message+". Перевірте, що це файл risks_latest.csv.";}
+    };
+    rd.readAsText(f,"utf-8");
+  };
+  $("load").onclick=function(){
+    var url=$("api").value.trim(); $("msg").textContent="Завантаження…";
+    fetch(url).then(function(r){if(!r.ok)throw new Error("сервер відповів "+r.status);return r.json();})
+      .then(function(j){
+        var arr=Array.isArray(j)?j:(j.risks||j.data||[]);
+        if(!arr.length)throw new Error("порожня відповідь");
+        setRows(normalize(arr),true,"Отримано з API рядків: "+arr.length+".");
+      })
+      .catch(function(e){$("msg").textContent="Не вдалося отримати дані з "+url+": "+e.message+". Перевірте, що сервер запущено і дозволено CORS.";});
+  };
+
+  setRows(demoRows(),false);
+})();
+</script>
+</body>
+</html>
